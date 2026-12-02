@@ -1,0 +1,6 @@
+**/bin/
+**/obj/
+ClaimsPortal/data/
+.vs/
+.vscode/
+*.user

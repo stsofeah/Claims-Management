@@ -2,7 +2,10 @@ using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(new ClaimStore(builder.Environment.ContentRootPath));
+builder.Services.AddCors(options => options.AddPolicy("AngularDevelopment", policy =>
+    policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod()));
 var app = builder.Build();
+if (app.Environment.IsDevelopment()) app.UseCors("AngularDevelopment");
 app.UseDefaultFiles();
 app.UseStaticFiles();
 

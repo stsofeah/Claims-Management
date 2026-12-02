@@ -1,21 +1,32 @@
 # Architecture decisions
 
-## One service first
+## Backend and API
 
-Claim submission, review, follow-up, and decisions share a small domain model and lifecycle. A single ASP.NET Core service avoids premature service boundaries and keeps changes to claim state atomic for this scope. If the organization grows, notification delivery and reporting projections are natural independent consumers.
+One ASP.NET Core service owns claim state and exposes REST endpoints for synchronous user actions. Claim submission returns a reference immediately, tracking performs a request/response lookup, and staff actions return the validated result. The API routes and payloads remain stable; see `docs/api.md`.
 
-## HTTP for commands and queries
+## Angular and preserved client
 
-The browser needs immediate field validation, a claim reference, and the result of staff actions. These operations use REST over HTTP. The frontend contract is documented in `docs/api.md` and the server is the source of truth for validation and status updates.
+The preferred Angular stack is now implemented in `AngularClient/`. One Angular application provides separate staff and claimant routes. Angular components own the views, `ClaimsApiService` uses `HttpClient`, and typed interfaces describe the existing REST payloads. The prior vanilla implementation remains intact in `ClaimsPortal/wwwroot/` as a fallback and continues to be served by .NET. The Angular development server runs separately on port 4200.
 
-## Why no Kafka in the prototype
+ASP.NET Core enables a development-only CORS policy for the exact origin `http://localhost:4200`; it permits the methods and headers required by the REST API. Production does not enable this development policy.
 
-There is no independent service to consume events yet. Introducing Kafka would add local infrastructure and operational failure modes without improving this walkthrough. In a production multi-service deployment, state-changing transactions could write an outbox record; a publisher would deliver versioned events such as `ClaimSubmitted`, `InformationRequested`, and `ClaimDecided` to Kafka. Notifications, audit history, and analytics can then consume asynchronously. The outbox avoids committing claim state while losing its event.
+## Why no Kafka in this assessment slice
 
-## Storage and exposure
+HTTP remains appropriate for operations where the user needs an immediate result: submitting a claim, tracking it, assigning an officer, requesting information, and recording a decision. Kafka is intentionally not installed or configured. This prototype has one service, JSON persistence, and no separate consumers; adding a broker now would add setup and delivery failure modes without completing a meaningful event-driven workflow inside the assessment timebox.
 
-The prototype uses a local JSON file to avoid package setup and database services. A database with transactions, migrations, indexes, and concurrency control is required before multiple users or instances. Exposure is the sum of estimated loss for non-terminal claims and is explicitly indicative; market currencies are not converted, so the prototype does not claim a consolidated financial exposure in production terms.
+If the system grows into independently deployed consumers, useful events include:
 
-## Frontend
+- `ClaimSubmitted` — send acknowledgement and create an audit/read-model entry.
+- `ClaimAssigned` — notify the officer and update workload projections.
+- `InformationRequested` and `ClaimInformationReceived` — notify the claimant and resume review projections.
+- `ClaimDecisionMade` — notify the claimant and update finance/reporting projections.
 
-One browser app presents an operational staff view and claimant flows. The requested Angular preference was weighed against the assessment's local run requirement and the environment's lack of cached Angular packages. The implemented dependency free client is an expedient prototype, not a claim that Angular is unsuitable. The API boundary supports replacing it with Angular without moving domain rules into the browser.
+Those events should be published after durable state changes, ideally through a transactional outbox, with stable IDs, schema/versioning, idempotent consumers, and retry/dead-letter handling. The current JSON store cannot provide a reliable database-backed outbox, so claiming reliable Kafka delivery here would be misleading.
+
+## Persistence and exposure
+
+The local JSON store avoids a database service for this short assessment. A production version needs a transactional database, migrations, indexes, and concurrency controls. Estimated loss is currently treated as USD by the UI, with no market currency field or conversion; exposure is an indicative prototype total, not financial reserves.
+
+## Authentication and scope
+
+Authentication, authorization, real officer identity, email delivery, file uploads, and policy coverage rules remain out of scope for the local demonstration. The claimant and staff routes are separate views, not security boundaries; the API currently has no identity enforcement. Do not expose this prototype publicly or use real personal data.

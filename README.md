@@ -1,35 +1,50 @@
 # Claims Desk
 
-A local full stack assessment prototype for motor and property claims workflows. This is a generic, fictional product and contains no Chubb branding or proprietary material.
+A local full stack assessment prototype for motor and property claims workflows. The product and sample data are fictional; no Chubb branding or proprietary material is included.
 
 ## Run locally
 
-Requires the .NET 10 SDK. From this folder:
+Requirements: .NET 10 SDK, Node.js 26, and npm. Start the backend and Angular development server in separate terminals from this folder.
+
+**Terminal 1 — REST API and preserved vanilla JavaScript app:**
 
 ```powershell
 dotnet run --project .\ClaimsPortal\ClaimsPortal.csproj
 ```
 
-Open the local URL printed by ASP.NET Core. The UI and REST API are served from the same process. On first use, sample claims are loaded in memory and written to `ClaimsPortal/data/claims.json` when the first change is made. Delete that generated file to reset the sample data.
+The API listens at `http://localhost:5055`. The existing vanilla app remains available at that address.
 
-## Implemented flows
+**Terminal 2 — Angular app:**
 
-- Staff overview with open count, estimated exposure, information follow-ups, decisions, and market exposure.
-- Search and filter claims by reference, claimant, policy, status, and market.
-- Assign an unassigned claim, request more information, and approve or reject with rationale.
-- Claimant incident submission, reference and email based tracking, timeline, and additional information submission.
-- JSON persistence for a single local instance; input validation and REST error responses.
+```powershell
+cd .\AngularClient
+npm install
+npm start
+```
 
-## API
+Open `http://localhost:4200`. The Angular client calls the API at `http://localhost:5055/api` using `HttpClient`. ASP.NET Core permits that origin only in the Development environment. The frontend and API use different local origins, so start both processes.
 
-See [the API contract](docs/api.md) for routes and payloads. `GET /api/health` is a process liveness check.
+To produce a production Angular bundle without replacing the preserved vanilla app:
 
-## Architecture and scope
+```powershell
+cd .\AngularClient
+npm run build
+```
 
-This is a single ASP.NET Core service with a static browser client. The assessment explicitly prioritizes backend quality and asks candidates to explain service and communication choices. One process keeps the prototype easy to run and gives all workflows one authoritative claim state. Synchronous HTTP is used for user initiated actions because the UI needs an immediate validation result and claim reference. JSON persistence is a deliberate no-dependency local demo choice, not a production database. See [architecture decisions](docs/decisions.md).
+The bundle is written to `AngularClient/dist/claims-client`; the .NET `wwwroot` directory is not a build target.
 
-The brief prefers Angular. To keep the prototype runnable without installing packages or relying on a network connection, the UI is a small dependency free JavaScript client. This is the main technology tradeoff to explain or replace with Angular if time and package access allow. Kafka is not included: this one-process slice has no independent consumers or durable cross-service event requirements. A production design could publish versioned claim events through an outbox to Kafka for notifications, audit projection, and analytics.
+The local JSON store is created at `ClaimsPortal/data/claims.json` after the first write. Remove it to reset the sample claims. Use fictional data only.
 
-## Deliberate limits
+## Angular features
 
-No authentication/authorization, file uploads, real email delivery, policy coverage rules, currency conversion, external services, or production-grade persistence are included. The officer identity is a demo value. Use fictional data only. The liability figures are user-entered estimates and are not reserves. `data/claims.json` is suitable for a local walkthrough, not concurrent multi-instance use.
+- Staff route: dashboard metrics, claim queue search and filters, detail timeline, assignment, information requests, and approve/reject decisions.
+- Claimant routes: incident reporting, reference-and-email tracking, claim status and timeline, and additional information submission.
+- `ClaimsApiService` is the single Angular HTTP boundary. API request/response shapes are typed in `src/app/core/models`.
+
+## API and architecture
+
+The REST endpoints and payloads are documented in [the API contract](docs/api.md). Architecture and communication choices are in [the decision notes](docs/decisions.md). Kafka is deliberately not included: the current app has one service and no independent asynchronous consumers. Candidate events and a transactional outbox are described as future work.
+
+## Scope limits
+
+No authentication/authorization, file uploads, email delivery, policy coverage rules, currency conversion, Kafka, or production database are included. The officer identity is a demo value. Exposure is an indicative sum of estimated loss, not a reserve. The JSON file store is for one local instance and does not provide multi-instance concurrency control.

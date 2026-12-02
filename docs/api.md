@@ -1,6 +1,6 @@
 # REST API contract
 
-All routes are served by the same origin as the browser UI. JSON uses camelCase. Dates are ISO 8601 (`YYYY-MM-DD`); timestamps are UTC ISO 8601. Validation failures return `400`; missing claims return `404`; invalid lifecycle transitions return `409`.
+Routes are served by the ASP.NET Core API at `http://localhost:5055/api` for local development. The Angular development UI at `http://localhost:4200` calls this API through Angular `HttpClient`; ASP.NET Core enables restricted Development-only CORS for that exact origin. The preserved vanilla UI remains same-origin under `wwwroot`. JSON uses camelCase. Dates are ISO 8601 (`YYYY-MM-DD`); timestamps are UTC ISO 8601. Validation failures return `400`; missing claims return `404`; invalid lifecycle transitions return `409`.
 
 ## Routes
 

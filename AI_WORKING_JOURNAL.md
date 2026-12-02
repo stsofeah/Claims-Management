@@ -27,3 +27,12 @@ Add entries here as you inspect and change the work:
 ```text
 Date — What the AI proposed — Accepted / challenged / overridden — Why — Follow-up
 ```
+
+## 2026-12-02 — Approved Angular migration
+
+- **Candidate direction:** approved the side-by-side Angular migration plan, requested claimant and staff views, Angular `HttpClient`, end-to-end claim flows, restricted development CORS, refreshed documentation, no Kafka, preservation of the existing application, and no unapproved commits or pushes.
+- **AI action:** added Angular 22.3.0 client files under `AngularClient/`; kept the existing vanilla app in `ClaimsPortal/wwwroot/`; added typed API models and `ClaimsApiService`; wired staff dashboard/queue/actions and claimant report/track/information forms; added development-only CORS for `http://localhost:4200`; updated README, API/architecture notes, and this journal.
+- **Accepted decisions (candidate-approved plan):** both clients remain available; Angular runs separately on port 4200 and calls the existing API on port 5055; REST stays synchronous for the current operations; Kafka is not introduced.
+- **Reasoning:** the separate client protects the existing working implementation and avoids coupling API contracts to the frontend migration. The current one-service JSON backend has no reliable event outbox or separate consumers, so a Kafka broker would not add a complete reliable flow in this assessment window.
+- **Dependencies:** Angular framework, CLI, TypeScript, and RxJS only; the unused scaffolded Prettier dependency was removed. No Kafka client, component library, or state-management package was added.
+- **Candidate review:** the migration plan was approved; review of the generated implementation and the AI-authored journal entry remains pending.

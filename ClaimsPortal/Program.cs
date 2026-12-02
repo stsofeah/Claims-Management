@@ -99,7 +99,18 @@ app.MapGet("/api/dashboard", async (ClaimStore store) =>
 {
     var all = await store.GetAll();
     var active = all.Where(c => c.Status is not ("Approved" or "Rejected")).ToList();
-    return Results.Ok(new { total = all.Count, open = active.Count, awaitingInformation = all.Count(c => c.Status == "Information required"), unassigned = active.Count(c => c.AssignedTo is null), estimatedExposure = active.Sum(c => c.EstimatedLoss), approvedThisMonth = all.Count(c => c.Status == "Approved" && c.UpdatedAt >= DateTimeOffset.UtcNow.AddDays(-30)), byStatus = all.GroupBy(c => c.Status).Select(g => new { status = g.Key, count = g.Count() }), byMarket = active.GroupBy(c => c.Market).Select(g => new { market = g.Key, count = g.Count(), exposure = g.Sum(c => c.EstimatedLoss) }) });
+    var byOfficer = all
+        .Where(c => !string.IsNullOrWhiteSpace(c.AssignedTo))
+        .GroupBy(c => c.AssignedTo!)
+        .Select(g => new
+        {
+            officer = g.Key,
+            openAssigned = g.Count(c => c.Status is not ("Approved" or "Rejected")),
+            approved = g.Count(c => c.Status == "Approved"),
+            rejected = g.Count(c => c.Status == "Rejected")
+        })
+        .OrderBy(g => g.officer, StringComparer.Ordinal);
+    return Results.Ok(new { total = all.Count, open = active.Count, awaitingInformation = all.Count(c => c.Status == "Information required"), unassigned = active.Count(c => c.AssignedTo is null), estimatedExposure = active.Sum(c => c.EstimatedLoss), approvedThisMonth = all.Count(c => c.Status == "Approved" && c.UpdatedAt >= DateTimeOffset.UtcNow.AddDays(-30)), byStatus = all.GroupBy(c => c.Status).Select(g => new { status = g.Key, count = g.Count() }), byMarket = active.GroupBy(c => c.Market).Select(g => new { market = g.Key, count = g.Count(), exposure = g.Sum(c => c.EstimatedLoss) }), byOfficer });
 });
 app.Run();
 

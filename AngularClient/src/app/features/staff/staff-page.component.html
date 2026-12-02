@@ -33,6 +33,17 @@
   </aside>
 </div>
 
+<section class="panel officer-metrics" *ngIf="dashboard as d">
+  <div class="panel-head"><div><h2>Outcomes by Assigned Officer</h2><p>Open workload and all-time claim outcomes by the assigned officer recorded on each claim.</p></div></div>
+  <div class="table-wrap">
+    <table class="officer-table"><thead><tr><th>ASSIGNED OFFICER</th><th>OPEN CLAIMS</th><th>APPROVED</th><th>REJECTED</th></tr></thead>
+      <tbody><tr *ngFor="let item of d.byOfficer"><td>{{ item.officer }}</td><td>{{ item.openAssigned }}</td><td>{{ item.approved }}</td><td>{{ item.rejected }}</td></tr>
+        <tr *ngIf="d.byOfficer.length === 0"><td colspan="4" class="empty">No assigned claims yet.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="officer-note">Outcome counts follow the claim’s current assigned officer; they do not identify who made the decision.</p>
+</section>
+
 <section class="panel detail" *ngIf="selected as claim">
   <div class="panel-head"><div><span class="eyebrow">{{ claim.reference }} · {{ claim.market }}</span><h2>{{ claim.claimantName }}</h2><p>{{ claim.incidentType }} · policy {{ claim.policyNumber }} · incident {{ claim.incidentDate }}</p></div><span class="status" [ngClass]="statusClass(claim.status)">{{ claim.status }}</span></div>
   <div class="detail-grid"><div><small>Claimant email</small><strong>{{ claim.email }}</strong></div><div><small>Assigned officer</small><strong>{{ claim.assignedTo || 'Unassigned' }}</strong></div><div><small>Estimated loss</small><strong>{{ claim.estimatedLoss | currency:'USD':'symbol':'1.0-0' }}</strong></div><div *ngIf="claim.settlementAmount !== null"><small>Settlement</small><strong>{{ claim.settlementAmount | currency:'USD':'symbol':'1.0-0' }}</strong></div></div>

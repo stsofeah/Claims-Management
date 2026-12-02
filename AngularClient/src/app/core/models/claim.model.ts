@@ -49,6 +49,14 @@ export interface DashboardSummary {
   approvedThisMonth: number;
   byStatus: { status: ClaimStatus; count: number }[];
   byMarket: { market: Market; count: number; exposure: number }[];
+  byOfficer: OfficerMetrics[];
+}
+
+export interface OfficerMetrics {
+  officer: string;
+  openAssigned: number;
+  approved: number;
+  rejected: number;
 }
 
 export interface ClaimFilters {

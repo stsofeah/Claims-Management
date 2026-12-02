@@ -7,7 +7,7 @@ Routes are served by the ASP.NET Core API at `http://localhost:5055/api` for loc
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | Liveness |
-| GET | `/api/dashboard` | Operational counts and active estimated exposure by market |
+| GET | `/api/dashboard` | Operational counts, active estimated exposure by market, and workload/outcomes grouped by assigned officer |
 | GET | `/api/claims?status=&market=&search=` | List/filter claims |
 | GET | `/api/claims/{id}` | Claim detail and timeline |
 | GET | `/api/track?reference=&email=` | Claimant detail lookup requiring both reference and email |
@@ -61,3 +61,5 @@ For rejection, set `outcome` to `Rejected` and `settlementAmount` to `null`; a r
 - Information can be requested only while a claim is `Under review`; it moves the claim to `Information required`.
 - A claimant can submit additional information only while the claim is `Information required`. The claim returns to `Under review` if assigned, otherwise to `Submitted`.
 - Approval or rejection is allowed only while a claim is `Under review`.
+
+`GET /api/dashboard` includes `byOfficer`, calculated from the current claim records. Each row contains `officer`, `openAssigned`, `approved`, and `rejected`. `openAssigned` counts non-terminal claims; `approved` and `rejected` count all claims with those outcomes. Claims without an assigned officer are omitted from this breakdown and remain represented by the top-level `unassigned` count. Names are grouped exactly as stored; outcome counts reflect the claim's current assigned officer, not necessarily the person who made the decision.

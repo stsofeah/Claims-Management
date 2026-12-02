@@ -41,12 +41,18 @@ app.MapPost("/api/claims/{id:guid}/assign", async (Guid id, AssignClaim request,
 app.MapPost("/api/claims/{id:guid}/request-information", async (Guid id, RequestInformation request, ClaimStore store) =>
 {
     if (string.IsNullOrWhiteSpace(request.Message)) return Results.BadRequest(new { error = "A message is required." });
+    var existing = await store.Get(id);
+    if (existing is null) return Results.NotFound(new { error = "Claim not found." });
+    if (existing.Status is "Approved" or "Rejected") return Results.Conflict(new { error = "A closed claim cannot be reopened for more information." });
     var claim = await store.Update(id, c => { c.Status = "Information required"; c.InformationRequest = request.Message.Trim(); c.AddEvent("Information requested", request.Message.Trim()); });
     return claim is null ? Results.NotFound(new { error = "Claim not found." }) : Results.Ok(claim);
 });
 app.MapPost("/api/claims/{id:guid}/information", async (Guid id, SubmitInformation request, ClaimStore store) =>
 {
     if (string.IsNullOrWhiteSpace(request.Message)) return Results.BadRequest(new { error = "Please provide the requested information." });
+    var existing = await store.Get(id);
+    if (existing is null) return Results.NotFound(new { error = "Claim not found." });
+    if (existing.Status != "Information required") return Results.Conflict(new { error = "This claim is not waiting for additional information." });
     var claim = await store.Update(id, c => { c.Status = "Submitted"; c.InformationRequest = null; c.AddEvent("Information received", request.Message.Trim()); });
     return claim is null ? Results.NotFound(new { error = "Claim not found." }) : Results.Ok(claim);
 });
@@ -55,6 +61,9 @@ app.MapPost("/api/claims/{id:guid}/decision", async (Guid id, MakeDecision reque
     if (request.Outcome is not ("Approved" or "Rejected")) return Results.BadRequest(new { error = "Outcome must be Approved or Rejected." });
     if (request.Outcome == "Approved" && request.SettlementAmount is null or < 0) return Results.BadRequest(new { error = "Approved claims need a non-negative settlement amount." });
     if (string.IsNullOrWhiteSpace(request.Rationale)) return Results.BadRequest(new { error = "Decision rationale is required." });
+    var existing = await store.Get(id);
+    if (existing is null) return Results.NotFound(new { error = "Claim not found." });
+    if (existing.Status is "Approved" or "Rejected") return Results.Conflict(new { error = "A decision has already been recorded for this claim." });
     var claim = await store.Update(id, c => { c.Status = request.Outcome; c.SettlementAmount = request.Outcome == "Approved" ? request.SettlementAmount : null; c.DecisionRationale = request.Rationale.Trim(); c.AddEvent(request.Outcome, request.Rationale.Trim()); });
     return claim is null ? Results.NotFound(new { error = "Claim not found." }) : Results.Ok(claim);
 });
@@ -71,7 +80,11 @@ static Dictionary<string, string[]> Validate(CreateClaim r)
     var errors = new Dictionary<string, string[]>();
     void Need(string key, string? value) { if (string.IsNullOrWhiteSpace(value)) errors[key] = new[] { "This field is required." }; }
     Need(nameof(r.ClaimantName), r.ClaimantName); Need(nameof(r.Email), r.Email); Need(nameof(r.Market), r.Market); Need(nameof(r.PolicyNumber), r.PolicyNumber); Need(nameof(r.IncidentType), r.IncidentType); Need(nameof(r.Description), r.Description);
+    if (!string.IsNullOrWhiteSpace(r.Email) && !System.Net.Mail.MailAddress.TryCreate(r.Email, out _)) errors[nameof(r.Email)] = new[] { "Enter a valid email address." };
+    if (!string.IsNullOrWhiteSpace(r.Market) && !new[] { "SG", "MY", "TH", "HK", "AU", "TW" }.Contains(r.Market.Trim().ToUpperInvariant())) errors[nameof(r.Market)] = new[] { "Market must be SG, MY, TH, HK, AU, or TW." };
+    if (!string.IsNullOrWhiteSpace(r.IncidentType) && r.IncidentType is not ("Auto" or "Property")) errors[nameof(r.IncidentType)] = new[] { "Incident type must be Auto or Property." };
     if (r.EstimatedLoss < 0) errors[nameof(r.EstimatedLoss)] = new[] { "Estimated loss cannot be negative." };
+    if (r.IncidentDate == default) errors[nameof(r.IncidentDate)] = new[] { "Incident date is required." };
     if (r.IncidentDate > DateOnly.FromDateTime(DateTime.UtcNow)) errors[nameof(r.IncidentDate)] = new[] { "Incident date cannot be in the future." };
     return errors;
 }

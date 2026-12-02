@@ -1,6 +1,6 @@
 # REST API contract
 
-All routes are served by the same origin as the browser UI. JSON uses camelCase. Dates are ISO 8601 (`YYYY-MM-DD`); timestamps are UTC ISO 8601. Validation failures return `400`; missing claims return `404`.
+All routes are served by the same origin as the browser UI. JSON uses camelCase. Dates are ISO 8601 (`YYYY-MM-DD`); timestamps are UTC ISO 8601. Validation failures return `400`; missing claims return `404`; invalid lifecycle transitions return `409`.
 
 ## Routes
 

@@ -1,0 +1,33 @@
+<section class="panel claimant-panel">
+  <div class="intro"><div class="form-icon">✳</div><div><h2>Claimant services</h2><p>Report an incident or check progress on an existing claim.</p></div></div>
+  <div class="tabs" role="tablist"><button type="button" role="tab" [attr.aria-selected]="mode === 'report'" [class.active]="mode === 'report'" (click)="setMode('report')">Report a claim</button><button type="button" role="tab" [attr.aria-selected]="mode === 'track'" [class.active]="mode === 'track'" (click)="setMode('track')">Track a claim</button></div>
+  <div class="notice" *ngIf="notice">{{ notice }}</div><div class="error" *ngIf="error" role="alert">{{ error }}</div>
+
+  <form *ngIf="mode === 'report'" [formGroup]="reportForm" (ngSubmit)="submitClaim()" novalidate>
+    <div class="form-grid">
+      <label>Full name<input formControlName="claimantName" autocomplete="name" placeholder="e.g. Jamie Tan"><small *ngIf="reportForm.controls.claimantName.touched && reportForm.controls.claimantName.invalid">Name is required.</small></label>
+      <label>Email address<input formControlName="email" type="email" autocomplete="email" placeholder="you@example.com"><small *ngIf="reportForm.controls.email.touched && reportForm.controls.email.invalid">Enter a valid email address.</small></label>
+      <label>Market<select formControlName="market"><option value="">Choose market</option><option>SG</option><option>MY</option><option>TH</option><option>HK</option><option>AU</option><option>TW</option></select></label>
+      <label>Policy number<input formControlName="policyNumber" placeholder="e.g. POL-482910"></label>
+      <label>Incident type<select formControlName="incidentType"><option value="">Choose type</option><option>Auto</option><option>Property</option></select></label>
+      <label>Incident date<input formControlName="incidentDate" type="date" [max]="today"></label>
+      <label>Estimated loss (USD)<input formControlName="estimatedLoss" type="number" min="0" step="0.01"></label>
+      <label class="wide">What happened?<textarea formControlName="description" rows="4" placeholder="Describe the incident and any immediate impact…"></textarea></label>
+    </div>
+    <div class="form-foot"><span>Your claim reference will be shown after submission.</span><button class="primary" [disabled]="busy">{{ busy ? 'Submitting…' : 'Submit claim →' }}</button></div>
+  </form>
+
+  <form *ngIf="mode === 'track'" [formGroup]="trackForm" (ngSubmit)="findClaim()" novalidate>
+    <div class="form-grid two"><label>Claim reference<input formControlName="reference" placeholder="e.g. CL-261201-1234"></label><label>Email used to report<input formControlName="email" type="email" placeholder="you@example.com"></label></div>
+    <div class="form-foot"><span>Both details are required to find a claim.</span><button class="primary" [disabled]="busy">{{ busy ? 'Searching…' : 'Find my claim →' }}</button></div>
+  </form>
+
+  <section class="tracked" *ngIf="tracked as claim">
+    <div class="tracked-head"><div><span class="eyebrow">{{ claim.reference }} · {{ claim.market }} MARKET</span><h2>{{ claim.status }}</h2></div><span class="status" [ngClass]="statusClass(claim.status)">{{ claim.status }}</span></div>
+    <div class="detail-grid"><div><small>Incident</small><strong>{{ claim.incidentType }} · {{ claim.incidentDate }}</strong></div><div><small>Estimated loss</small><strong>{{ claim.estimatedLoss | currency:'USD':'symbol':'1.0-0' }}</strong></div><div *ngIf="claim.settlementAmount !== null"><small>Settlement</small><strong>{{ claim.settlementAmount | currency:'USD':'symbol':'1.0-0' }}</strong></div></div>
+    <p class="request" *ngIf="claim.informationRequest"><strong>More information requested:</strong> {{ claim.informationRequest }}</p>
+    <p class="rationale" *ngIf="claim.decisionRationale"><strong>Decision rationale:</strong> {{ claim.decisionRationale }}</p>
+    <form class="info-form" *ngIf="claim.status === 'Information required'" [formGroup]="informationForm" (ngSubmit)="submitInformation()"><label>Additional information<textarea formControlName="message" rows="3" placeholder="Add the requested details…"></textarea></label><button class="primary" [disabled]="busy">{{ busy ? 'Sending…' : 'Send information' }}</button></form>
+    <div class="timeline"><h3>Claim updates</h3><div class="event" *ngFor="let event of claim.timeline"><span class="dot"></span><div><strong>{{ event.title }}</strong> · {{ event.detail }}<small>{{ event.at | date:'medium' }}</small></div></div></div>
+  </section>
+</section>

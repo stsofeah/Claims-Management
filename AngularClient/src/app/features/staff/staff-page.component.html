@@ -1,0 +1,50 @@
+<section class="kpis" *ngIf="dashboard as d">
+  <article class="kpi"><span>Open claims</span><strong>{{ d.open }}</strong><small>{{ d.unassigned }} unassigned · all markets</small></article>
+  <article class="kpi"><span>Estimated exposure</span><strong>{{ d.estimatedExposure | currency:'USD':'symbol':'1.0-0' }}</strong><small>Open claims · indicative estimate</small></article>
+  <article class="kpi"><span>Awaiting information</span><strong>{{ d.awaitingInformation }}</strong><small>Claimants need a follow-up</small></article>
+  <article class="kpi"><span>Approved · last 30 days</span><strong>{{ d.approvedThisMonth }}</strong><small>Rolling 30-day count</small></article>
+</section>
+
+<div class="notice" *ngIf="notice">{{ notice }}</div>
+<div class="error" *ngIf="error" role="alert">{{ error }}</div>
+
+<div class="staff-grid">
+  <section class="panel queue">
+    <div class="panel-head"><div><h2>Claims queue</h2><p>Search, filter and progress incoming claims.</p></div><button class="secondary" type="button" (click)="refresh()">Refresh</button></div>
+    <div class="filters">
+      <input aria-label="Search claims" [(ngModel)]="search" placeholder="Search claimant, reference or policy">
+      <select aria-label="Filter by status" [(ngModel)]="statusFilter"><option value="">All statuses</option><option>Submitted</option><option>Under review</option><option>Information required</option><option>Approved</option><option>Rejected</option></select>
+      <select aria-label="Filter by market" [(ngModel)]="marketFilter"><option value="">All markets</option><option>SG</option><option>MY</option><option>TH</option><option>HK</option><option>AU</option><option>TW</option></select>
+    </div>
+    <p class="loading" *ngIf="loading">Loading claims…</p>
+    <div class="table-wrap" *ngIf="!loading">
+      <table><thead><tr><th>CLAIM</th><th>MARKET</th><th>TYPE</th><th>EST. LOSS</th><th>OWNER</th><th>STATUS</th></tr></thead>
+        <tbody><tr *ngFor="let claim of filteredClaims" (click)="select(claim)" [class.selected]="selected?.id === claim.id" tabindex="0" (keydown.enter)="select(claim)">
+          <td><strong>{{ claim.claimantName }}</strong><small>{{ claim.reference }}</small></td><td><span class="market">{{ claim.market }}</span></td><td>{{ claim.incidentType }}</td><td>{{ claim.estimatedLoss | currency:'USD':'symbol':'1.0-0' }}</td><td>{{ claim.assignedTo || 'Unassigned' }}</td><td><span class="status" [ngClass]="statusClass(claim.status)">{{ claim.status }}</span></td>
+        </tr><tr *ngIf="filteredClaims.length === 0"><td colspan="6" class="empty">No claims match these filters.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <aside class="panel markets" *ngIf="dashboard as d">
+    <div class="panel-head"><div><h2>Market exposure</h2><p>Outstanding estimated loss</p></div></div>
+    <div class="market-row" *ngFor="let item of d.byMarket"><div><strong>{{ item.market }}</strong><span>{{ item.count }} open</span></div><b>{{ item.exposure | currency:'USD':'symbol':'1.0-0' }}</b></div>
+    <p class="market-note">Indicative estimate; market amounts are entered as USD.</p>
+  </aside>
+</div>
+
+<section class="panel detail" *ngIf="selected as claim">
+  <div class="panel-head"><div><span class="eyebrow">{{ claim.reference }} · {{ claim.market }}</span><h2>{{ claim.claimantName }}</h2><p>{{ claim.incidentType }} · policy {{ claim.policyNumber }} · incident {{ claim.incidentDate }}</p></div><span class="status" [ngClass]="statusClass(claim.status)">{{ claim.status }}</span></div>
+  <div class="detail-grid"><div><small>Claimant email</small><strong>{{ claim.email }}</strong></div><div><small>Assigned officer</small><strong>{{ claim.assignedTo || 'Unassigned' }}</strong></div><div><small>Estimated loss</small><strong>{{ claim.estimatedLoss | currency:'USD':'symbol':'1.0-0' }}</strong></div><div *ngIf="claim.settlementAmount !== null"><small>Settlement</small><strong>{{ claim.settlementAmount | currency:'USD':'symbol':'1.0-0' }}</strong></div></div>
+  <p class="description">{{ claim.description }}</p>
+  <p class="request" *ngIf="claim.informationRequest"><strong>Information requested:</strong> {{ claim.informationRequest }}</p>
+  <p class="request" *ngIf="claim.decisionRationale"><strong>Decision rationale:</strong> {{ claim.decisionRationale }}</p>
+  <div class="actions">
+    <button class="secondary" type="button" *ngIf="!claim.assignedTo && claim.status !== 'Approved' && claim.status !== 'Rejected'" [disabled]="busy" (click)="assignToMe()">Assign to me</button>
+    <button class="secondary" type="button" *ngIf="claim.status === 'Under review'" [disabled]="busy" (click)="requestInformation()">Request information</button>
+    <button class="primary" type="button" *ngIf="claim.status === 'Under review'" [disabled]="busy" (click)="decide('Approved')">Approve</button>
+    <button class="danger" type="button" *ngIf="claim.status === 'Under review'" [disabled]="busy" (click)="decide('Rejected')">Reject</button>
+    <span class="loading" *ngIf="busy">Saving…</span>
+  </div>
+  <div class="timeline"><h3>Claim timeline</h3><div class="event" *ngFor="let event of claim.timeline"><span class="dot"></span><div><strong>{{ event.title }}</strong> · {{ event.detail }}<small>{{ event.at | date:'medium' }}</small></div></div></div>
+</section>

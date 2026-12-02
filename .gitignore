@@ -1,6 +1,10 @@
 **/bin/
 **/obj/
 ClaimsPortal/data/
+Microsoft/
+AngularClient/node_modules/
+AngularClient/.angular/
+AngularClient/dist/
 .vs/
 .vscode/
 *.user

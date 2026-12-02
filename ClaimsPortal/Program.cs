@@ -35,37 +35,62 @@ app.MapPost("/api/claims", async (CreateClaim request, ClaimStore store) =>
 app.MapPost("/api/claims/{id:guid}/assign", async (Guid id, AssignClaim request, ClaimStore store) =>
 {
     if (string.IsNullOrWhiteSpace(request.Officer)) return Results.BadRequest(new { error = "Officer is required." });
-    var claim = await store.Update(id, c => { c.AssignedTo = request.Officer.Trim(); c.Status = "Under review"; c.AddEvent("Assigned", $"Assigned to {c.AssignedTo}."); });
-    return claim is null ? Results.NotFound(new { error = "Claim not found." }) : Results.Ok(claim);
+    var result = await store.Transition(id, c =>
+    {
+        if (c.Status is "Approved" or "Rejected") return "Cannot assign a closed claim; approved and rejected claims are terminal.";
+        if (c.Status is not ("Submitted" or "Under review" or "Information required")) return $"Cannot assign a claim with status '{c.Status}'.";
+        c.AssignedTo = request.Officer.Trim();
+        if (c.Status == "Submitted") c.Status = "Under review";
+        c.AddEvent("Assigned", $"Assigned to {c.AssignedTo}.");
+        return null;
+    });
+    if (result.Claim is null) return Results.NotFound(new { error = "Claim not found." });
+    return result.Error is not null ? Results.Conflict(new { error = result.Error }) : Results.Ok(result.Claim);
 });
 app.MapPost("/api/claims/{id:guid}/request-information", async (Guid id, RequestInformation request, ClaimStore store) =>
 {
     if (string.IsNullOrWhiteSpace(request.Message)) return Results.BadRequest(new { error = "A message is required." });
-    var existing = await store.Get(id);
-    if (existing is null) return Results.NotFound(new { error = "Claim not found." });
-    if (existing.Status is "Approved" or "Rejected") return Results.Conflict(new { error = "A closed claim cannot be reopened for more information." });
-    var claim = await store.Update(id, c => { c.Status = "Information required"; c.InformationRequest = request.Message.Trim(); c.AddEvent("Information requested", request.Message.Trim()); });
-    return claim is null ? Results.NotFound(new { error = "Claim not found." }) : Results.Ok(claim);
+    var result = await store.Transition(id, c =>
+    {
+        if (c.Status != "Under review") return $"Cannot request information while the claim is '{c.Status}'. Only claims under review can be moved to information required.";
+        c.Status = "Information required";
+        c.InformationRequest = request.Message.Trim();
+        c.AddEvent("Information requested", request.Message.Trim());
+        return null;
+    });
+    if (result.Claim is null) return Results.NotFound(new { error = "Claim not found." });
+    return result.Error is not null ? Results.Conflict(new { error = result.Error }) : Results.Ok(result.Claim);
 });
 app.MapPost("/api/claims/{id:guid}/information", async (Guid id, SubmitInformation request, ClaimStore store) =>
 {
     if (string.IsNullOrWhiteSpace(request.Message)) return Results.BadRequest(new { error = "Please provide the requested information." });
-    var existing = await store.Get(id);
-    if (existing is null) return Results.NotFound(new { error = "Claim not found." });
-    if (existing.Status != "Information required") return Results.Conflict(new { error = "This claim is not waiting for additional information." });
-    var claim = await store.Update(id, c => { c.Status = "Submitted"; c.InformationRequest = null; c.AddEvent("Information received", request.Message.Trim()); });
-    return claim is null ? Results.NotFound(new { error = "Claim not found." }) : Results.Ok(claim);
+    var result = await store.Transition(id, c =>
+    {
+        if (c.Status != "Information required") return $"Cannot submit additional information while the claim is '{c.Status}'.";
+        c.Status = c.AssignedTo is null ? "Submitted" : "Under review";
+        c.InformationRequest = null;
+        c.AddEvent("Information received", request.Message.Trim());
+        return null;
+    });
+    if (result.Claim is null) return Results.NotFound(new { error = "Claim not found." });
+    return result.Error is not null ? Results.Conflict(new { error = result.Error }) : Results.Ok(result.Claim);
 });
 app.MapPost("/api/claims/{id:guid}/decision", async (Guid id, MakeDecision request, ClaimStore store) =>
 {
     if (request.Outcome is not ("Approved" or "Rejected")) return Results.BadRequest(new { error = "Outcome must be Approved or Rejected." });
     if (request.Outcome == "Approved" && request.SettlementAmount is null or < 0) return Results.BadRequest(new { error = "Approved claims need a non-negative settlement amount." });
     if (string.IsNullOrWhiteSpace(request.Rationale)) return Results.BadRequest(new { error = "Decision rationale is required." });
-    var existing = await store.Get(id);
-    if (existing is null) return Results.NotFound(new { error = "Claim not found." });
-    if (existing.Status is "Approved" or "Rejected") return Results.Conflict(new { error = "A decision has already been recorded for this claim." });
-    var claim = await store.Update(id, c => { c.Status = request.Outcome; c.SettlementAmount = request.Outcome == "Approved" ? request.SettlementAmount : null; c.DecisionRationale = request.Rationale.Trim(); c.AddEvent(request.Outcome, request.Rationale.Trim()); });
-    return claim is null ? Results.NotFound(new { error = "Claim not found." }) : Results.Ok(claim);
+    var result = await store.Transition(id, c =>
+    {
+        if (c.Status != "Under review") return $"Cannot decide a claim while its status is '{c.Status}'. Only claims under review can be approved or rejected.";
+        c.Status = request.Outcome;
+        c.SettlementAmount = request.Outcome == "Approved" ? request.SettlementAmount : null;
+        c.DecisionRationale = request.Rationale.Trim();
+        c.AddEvent(request.Outcome, request.Rationale.Trim());
+        return null;
+    });
+    if (result.Claim is null) return Results.NotFound(new { error = "Claim not found." });
+    return result.Error is not null ? Results.Conflict(new { error = result.Error }) : Results.Ok(result.Claim);
 });
 app.MapGet("/api/dashboard", async (ClaimStore store) =>
 {
@@ -134,9 +159,19 @@ sealed class ClaimStore
     {
         await gate.WaitAsync(); try { var all = await Load(); var c = new Claim { Reference = $"CL-{DateTime.UtcNow:yyMMdd}-{Random.Shared.Next(1000, 9999)}", ClaimantName = r.ClaimantName.Trim(), Email = r.Email.Trim(), Market = r.Market.Trim().ToUpperInvariant(), PolicyNumber = r.PolicyNumber.Trim(), IncidentType = r.IncidentType, IncidentDate = r.IncidentDate, Description = r.Description.Trim(), EstimatedLoss = r.EstimatedLoss }; c.AddEvent("Claim submitted", "Your claim has been received and is awaiting review."); all.Add(c); await Save(all); return c; } finally { gate.Release(); }
     }
-    public async Task<Claim?> Update(Guid id, Action<Claim> change)
+    public async Task<(Claim? Claim, string? Error)> Transition(Guid id, Func<Claim, string?> transition)
     {
-        await gate.WaitAsync(); try { var c = (await Load()).FirstOrDefault(x => x.Id == id); if (c is null) return null; change(c); await Save(cache!); return c; } finally { gate.Release(); }
+        await gate.WaitAsync();
+        try
+        {
+            var claim = (await Load()).FirstOrDefault(c => c.Id == id);
+            if (claim is null) return (null, null);
+            var error = transition(claim);
+            if (error is not null) return (claim, error);
+            await Save(cache!);
+            return (claim, null);
+        }
+        finally { gate.Release(); }
     }
     static List<Claim> Seed()
     {

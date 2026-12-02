@@ -53,3 +53,11 @@ All routes are served by the same origin as the browser UI. JSON uses camelCase.
 ```
 
 For rejection, set `outcome` to `Rejected` and `settlementAmount` to `null`; a rationale is required.
+
+## Claim transition rules
+
+- `Approved` and `Rejected` are terminal. Assignment, information requests, and decisions cannot change a closed claim; invalid transitions return `409 Conflict` with an `error` message.
+- Assignment is allowed for `Submitted`, `Under review`, and `Information required` claims. It moves `Submitted` to `Under review` and preserves the other two statuses.
+- Information can be requested only while a claim is `Under review`; it moves the claim to `Information required`.
+- A claimant can submit additional information only while the claim is `Information required`. The claim returns to `Under review` if assigned, otherwise to `Submitted`.
+- Approval or rejection is allowed only while a claim is `Under review`.

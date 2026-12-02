@@ -12,6 +12,14 @@ Running log for the assessment. Entries distinguish the candidate's request from
 - **Challenge/override:** none supplied yet. No candidate decision should be inferred from this entry.
 - **Known gap:** the brief prefers Angular, while the generated UI uses dependency free JavaScript so the project can start without package installation. The candidate should decide whether to retain this tradeoff or convert the client to Angular.
 
+## 2026-12-02 — Enforce claim lifecycle transitions
+
+- **Candidate direction:** requested that approved/rejected claims be terminal, assignment must not reopen them, information requests and decisions must require valid workflow statuses, and invalid transitions return clear errors.
+- **AI action:** made claim status validation and mutation atomic under the store lock; limited assignment to active statuses; preserved `Information required` during assignment; limited information requests and decisions to `Under review`; returned assigned claims to review after claimant follow-up; documented the transition rules in the API contract.
+- **Reasoning:** keeping the check and update in one locked operation prevents concurrent requests from bypassing transition validation. The `409 Conflict` response identifies the status rule that blocked the request.
+- **Verification:** the normal build output was locked by a running ClaimsPortal process; a build to a separate output directory succeeded with zero warnings and errors. No application tests were added or run at that stage.
+- **Candidate review:** the candidate explicitly requested this fix; implementation review remains the candidate's responsibility.
+
 ## Candidate review log
 
 Add entries here as you inspect and change the work:

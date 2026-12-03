@@ -1,6 +1,3 @@
-# Claims Desk
-
-A local full stack assessment prototype for motor and property claims workflows. The product and sample data are fictional; no Chubb branding or proprietary material is included.
 
 ## Run locally
 
